@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scatterplot - FCC Project</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="https://cdn.freecodecamp.org/testable-projects-fcc/v1/bundle.js"></script>
+<style>
+  body { font-family: Arial, sans-serif; background: #0f1724; color: #e6eef8; display:flex; justify-content:center; padding:20px; }
+  .container { max-width: 900px; width:100%; }
+  h1#title { text-align:center; color:#60a5fa; }
+  svg { width:100%; height:500px; background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02)); border-radius:8px; }
+  .dot { fill:#3b82f6; stroke:#fff; stroke-width:1; opacity:0.8; }
+  .dot:hover { opacity:1; }
+  .axis path, .axis line { stroke:#6b7280; }
+  .axis text { fill:#cbd5e1; font-size:12px; }
+  #tooltip { position:absolute; background:#0b1220; padding:8px 10px; border-radius:6px; border:1px solid rgba(255,255,255,0.04); box-shadow:0 6px 18px rgba(2,6,23,0.6); pointer-events:none; transform:translate(-50%,-120%); white-space:nowrap; display:none; }
+  #legend { margin-top:10px; color:#cbd5e1; text-align:center; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1 id="title">Doping in Professional Bicycle Racing</h1>
+  <svg id="chart"></svg>
+  <div id="legend">Blue: No doping allegations / Orange: Doping allegations</div>
+  <div id="tooltip"></div>
+</div>
+<script>
+const DATA_URL = 'https://raw.githubusercontent.com/freeCodeCamp/ProjectReferenceData/master/cyclist-data.json';
+const margin = {top: 40, right: 40, bottom: 60, left: 80};
+const width = 800 - margin.left - margin.right;
+const height = 500 - margin.top - margin.bottom;
+
+const svg = d3.select('#chart')
+  .attr('viewBox', `0 0 800 500`)  // responsive
+  .attr('preserveAspectRatio', 'xMidYMid meet');
+
+const chart = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+fetch(DATA_URL)
+  .then(r => r.json())
+  .then(data => {
+    data.forEach(d => {
+      d.Time = new Date(1970,0,1,0,0,d.Time.split(':')[0]*60 + +d.Time.split(':')[1]);
+      d.Year = +d.Year;
+    });
+
+    // scales
+    const xScale = d3.scaleLinear()
+      .domain([d3.min(data,d=>d.Year-1), d3.max(data,d=>d.Year+1)])
+      .range([0, width]);
+
+    const yScale = d3.scaleTime()
+      .domain(d3.extent(data,d=>d.Time))
+      .range([0, height]);
+
+    // axes
+    const xAxis = d3.axisBottom(xScale).tickFormat(d3.format('d'));
+    const yAxis = d3.axisLeft(yScale).tickFormat(d3.timeFormat('%M:%S'));
+
+    chart.append('g')
+      .attr('id','x-axis')
+      .attr('transform', `translate(0, ${height})`)
+      .call(xAxis);
+
+    chart.append('g')
+      .attr('id','y-axis')
+      .call(yAxis);
+
+    // dots
+    chart.selectAll('.dot')
+      .data(data)
+      .join('circle')
+      .attr('class','dot')
+      .attr('cx', d=>xScale(d.Year))
+      .attr('cy', d=>yScale(d.Time))
+      .attr('r', 6)
+      .attr('data-xvalue', d=>d.Year)
+      .attr('data-yvalue', d=>d.Time)
+      .attr('fill', d=>d.Doping? 'orange':'blue')
+      .on('mouseover', (event,d)=>{
+        const tooltip = d3.select('#tooltip');
+        tooltip.style('display','block')
+               .html(`${d.Name}: ${d.Nationality}<br>Year: ${d.Year}<br>Time: ${d3.timeFormat('%M:%S')(d.Time)}<br>${d.Doping}`)
+               .attr('data-year', d.Year)
+               .style('left', (event.pageX)+'px')
+               .style('top', (event.pageY-10)+'px');
+      })
+      .on('mouseout', ()=> d3.select('#tooltip').style('display','none'));
+  })
+  .catch(err=>console.error(err));
+</script>
+</body>
+</html>
